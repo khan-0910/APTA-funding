@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, ShieldCheck, UserCog } from 'lucide-react'
+import { Search, ShieldCheck, Trash2, UserCog } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useStore } from '@/lib/store'
 import { supabase } from '@/lib/persistence'
@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from '@/lib/format'
 import { EmptyState, Modal, PageHeader } from '@/components/ui'
 import type { UserAccount, UserRole } from '@/types'
 
-type Change = { account: UserAccount; role: UserRole; status: UserAccount['status'] }
+type Change = { account: UserAccount; role: UserRole; status: UserAccount['status']; remove?: boolean }
 
 const ROLE_LABEL: Record<UserRole, string> = { student: 'Student', staff: 'Staff', admin: 'Admin' }
 const ROLE_STYLE: Record<UserRole, string> = {
@@ -57,7 +57,15 @@ export function UsersPage() {
     const { account, role, status } = pending
     setSaving(true)
     setError('')
-    if (supabase) {
+    if (supabase && pending.remove) {
+      // Server-side: checks the caller is an active admin, then removes the profile and the Supabase login.
+      const { error: err } = await supabase.rpc('apta_admin_delete_account', { target_id: account.id })
+      if (err) {
+        setSaving(false)
+        setError(err.message.includes('Could not find the function') ? 'Run supabase/auth-migration-part8-admin-delete.sql first.' : err.message)
+        return
+      }
+    } else if (supabase) {
       // Direct update: profiles linked to Supabase Auth aren't part of the bulk sync.
       // The database re-checks that the caller is an active admin (RLS + triggers).
       const { data, error: err } = await supabase.from('user_accounts').update({ role, status }).eq('id', account.id).select('id')
@@ -67,12 +75,17 @@ export function UsersPage() {
         return
       }
     }
-    store.setAccounts(store.accounts.map((a) => (a.id === account.id ? { ...a, role, status } : a)))
+    store.setAccounts(
+      pending.remove
+        ? store.accounts.filter((a) => a.id !== account.id)
+        : store.accounts.map((a) => (a.id === account.id ? { ...a, role, status } : a)),
+    )
     setSaving(false)
     setPending(null)
   }
 
   const describe = (c: Change) => {
+    if (c.remove) return 'permanently delete this account'
     const parts: string[] = []
     if (c.role !== c.account.role) parts.push(`change their role from ${ROLE_LABEL[c.account.role]} to ${ROLE_LABEL[c.role]}`)
     if (c.status !== c.account.status) parts.push(c.status === 'disabled' ? 'disable the account (they will be signed out and blocked)' : 're-enable the account')
@@ -160,6 +173,17 @@ export function UsersPage() {
                           {a.status === 'active' ? 'Disable' : 'Re-enable'}
                         </button>
                       )}
+                      {!locked && (
+                        <button
+                          type="button"
+                          className="btn-ghost ml-1.5 !px-2 !py-1 !text-xs !text-red-700 hover:!border-red-300"
+                          onClick={() => setPending({ account: a, role: a.role, status: a.status, remove: true })}
+                          aria-label={`Delete ${a.name}`}
+                          title="Delete account"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-surface-600 tabular">{formatDate(a.createdAt)}</td>
                     <td className="px-4 py-3 text-surface-600 tabular">{formatDateTime(a.lastLoginAt)}</td>
@@ -187,13 +211,19 @@ export function UsersPage() {
                 Admins can see all personal data, download backups, delete everything and manage other admins. Only give this to people you fully trust.
               </p>
             )}
+            {pending.remove && (
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800">
+                This removes their profile and their login. It can't be undone. Their applications, reports and documents stay
+                as organisation records. If they sign up again, they start as a new student.
+              </p>
+            )}
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700">{error}</p>}
             <div className="flex justify-end gap-2">
               <button className="btn-ghost" disabled={saving} onClick={() => setPending(null)}>
                 Cancel
               </button>
-              <button className={pending.status === 'disabled' ? 'btn-danger' : 'btn-primary'} disabled={saving} onClick={() => void apply()}>
-                {saving ? 'Saving…' : 'Confirm'}
+              <button className={pending.status === 'disabled' || pending.remove ? 'btn-danger' : 'btn-primary'} disabled={saving} onClick={() => void apply()}>
+                {saving ? 'Saving…' : pending.remove ? 'Delete account' : 'Confirm'}
               </button>
             </div>
           </div>

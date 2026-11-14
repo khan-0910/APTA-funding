@@ -192,14 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setAuthUid(uid)
             setDevRoleOverride(null)
             persistSession(updated.id, null, uid)
-            if (supabase && row.authUid) {
-              // Bookkeeping under the user's own session (bulk push skips authed rows).
-              void supabase
-                .from('user_accounts')
-                .update({ login_count: updated.loginCount, last_login_at: updated.lastLoginAt })
-                .eq('auth_uid', row.authUid)
-            }
-            await logEvent('LOGIN_SUCCESS', updated, normalized, 'success', updated.role)
+            // The sign-in count and LOGIN_SUCCESS log are written by the database itself
+            // (part 8 trigger on auth.users), so a script can't skip or fake them.
             return { ok: true }
           }
           if (row && row.status === 'disabled') {

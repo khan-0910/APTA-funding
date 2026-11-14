@@ -90,6 +90,7 @@ One-time migration runbook (Dashboard → SQL Editor + Authentication settings):
 7. SQL Editor → **part5-live** (`updated_at` on every table + Realtime publication: live updates and edit-conflict detection).
 8. SQL Editor → **part6-quality** (email-domain allowlist for sign-ups, one open application per student, range checks). To accept another email domain later: Table Editor → `allowed_email_domains` → Insert row (set `is_suffix` for whole families like `ac.in`).
 9. SQL Editor → **part7-disabled** (disabled accounts lose API access immediately; the last active admin can't be removed).
+   Then **part8-admin-delete** (admins can delete accounts from **Users & access**; sign-in counts and the LOGIN_SUCCESS log are written by the database, so they can't be skipped or faked).
 10. **First admin** (once): sign up on the live site, then in the SQL Editor
     `update user_accounts set role = 'admin' where email = '<their email>';` and sign in again.
     After that, admins manage everyone from **Users & access** (`/admin/users`): promote to staff/admin,
