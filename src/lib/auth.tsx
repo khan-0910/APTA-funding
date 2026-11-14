@@ -178,6 +178,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // ---- Supabase Auth (primary) ----
       if (supabase) {
         const { data, error } = await supabase.auth.signInWithPassword({ email: normalized, password, options: { captchaToken } })
+        // Not a credentials problem: say so instead of "incorrect password".
+        if (error?.code === 'captcha_failed') {
+          return { ok: false, error: 'The security check could not be verified. Reload the page and try again; if it keeps happening, contact the office.' }
+        }
+        if (error?.status === 429) {
+          return { ok: false, error: 'Too many attempts. Please wait a few minutes and try again.' }
+        }
         if (!error && data.session) {
           const uid = data.user?.id ?? decodeJwtSub(data.session.access_token) ?? null
           const { row } = await fetchAuthUserRow('')
