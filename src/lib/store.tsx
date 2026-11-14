@@ -57,7 +57,11 @@ export interface StoreShape extends DataState {
   saveApplication: (row: Application) => Promise<void>
   upsertBeneficiary: (row: Beneficiary) => Promise<void>
   logAuthEvent: (entry: Omit<LoginLog, 'id' | 'timestamp' | 'ipAddress' | 'userAgent'>) => Promise<void>
+  /** Delete one record after the user typed its name; returns an error message or null. */
+  deleteRecord: (key: DeletableKey, id: string, confirmText: string) => Promise<string | null>
 }
+
+export type DeletableKey = 'applications' | 'progressReports' | 'beneficiaries' | 'partners'
 
 const StoreContext = createContext<StoreShape | null>(null)
 
@@ -293,6 +297,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Sign out too: the session references an account that no longer exists.
         window.localStorage.removeItem('apta-session')
         await wipeAllCloud()
+      },
+      deleteRecord: async (key, id, confirmText) => {
+        if (supabase) {
+          // The database re-checks staff access and the typed name, deletes one row and logs it.
+          const { error } = await supabase.rpc('apta_delete_record', { p_table: tableOf(key), p_id: id, p_confirm: confirmText })
+          if (error) {
+            return error.message.includes('Could not find the function')
+              ? 'Deleting needs supabase/auth-migration-part9-safe-delete.sql to be run first.'
+              : error.message
+          }
+        }
+        synced.current[key].delete(id)
+        versions.current[key].delete(id)
+        setData((prev) => ({ ...prev, [key]: (prev[key] as Array<{ id: string }>).filter((r) => r.id !== id) }) as DataState)
+        return null
       },
       saveApplication: async (row) => {
         setData((prev) => {

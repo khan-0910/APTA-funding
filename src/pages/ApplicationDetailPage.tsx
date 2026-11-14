@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { T } from '@/lib/lang'
 import { ArrowLeft, CheckCircle2, Printer, XCircle } from 'lucide-react'
+import { DeleteRecordButton } from '@/components/DeleteRecordButton'
 import { useStore } from '@/lib/store'
 import { useAuth } from '@/lib/auth'
 import { formatDate, formatINR, maskAadhaar, todayISO } from '@/lib/format'
@@ -105,9 +106,12 @@ export function ApplicationDetailPage() {
         <button className="btn-ghost !px-3 !py-1.5 !text-xs" onClick={() => navigate('/applications')}>
           <ArrowLeft className="h-4 w-4" /> Back <span className="ta">/ திரும்பு</span>
         </button>
-        <button className="btn-primary !px-3 !py-1.5 !text-xs" onClick={() => window.print()}>
-          <Printer className="h-4 w-4" /> Print Application <span className="ta">/ அச்சிடு</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <DeleteRecordButton kind="applications" id={app.id} name={app.studentName} showText onDeleted={() => navigate('/applications')} />
+          <button className="btn-primary !px-3 !py-1.5 !text-xs" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" /> Print Application <span className="ta">/ அச்சிடு</span>
+          </button>
+        </div>
       </div>
 
       <div className="print-only mb-6">

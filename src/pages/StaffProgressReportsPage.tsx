@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
 import { EmptyState, Field, Modal, PageHeader } from '@/components/ui'
 import type { ProgressReport } from '@/types'
+import { DeleteRecordButton } from '@/components/DeleteRecordButton'
 
 export function StaffProgressReportsPage() {
   const bi = useBi()
@@ -72,7 +73,8 @@ export function StaffProgressReportsPage() {
                 </div>
               </div>
               <p className="mt-3 text-sm text-surface-600">{r.narrative}</p>
-              <div className="mt-3 flex justify-end">
+              <div className="mt-3 flex justify-end gap-2">
+                <DeleteRecordButton kind="progressReports" id={r.id} name={r.studentName} />
                 <button
                   className="btn-ghost !px-3 !py-1.5 !text-xs"
                   onClick={() => {

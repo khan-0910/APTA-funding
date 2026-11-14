@@ -1,3 +1,4 @@
+import { DeleteRecordButton } from '@/components/DeleteRecordButton'
 import { useMemo, useState } from 'react'
 import {
   Area,
@@ -288,6 +289,9 @@ export function BeneficiariesPage() {
                       <button className="btn-ghost !px-2.5 !py-1 !text-xs" onClick={() => setCareerFor(b)}>
                         <Briefcase className="h-3.5 w-3.5" /> Record
                       </button>
+                      <span className="ml-1.5 inline-block">
+                        <DeleteRecordButton kind="beneficiaries" id={b.id} name={b.name} />
+                      </span>
                     </td>
                   </tr>
                 ))}

@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth'
 import { formatDate, formatINR } from '@/lib/format'
 import { EmptyState, Field, KpiCard, Modal, PageHeader } from '@/components/ui'
 import type { Partner, PartnerRelationship } from '@/types'
+import { DeleteRecordButton } from '@/components/DeleteRecordButton'
 
 const REL_LABEL: Record<PartnerRelationship, { en: string; ta: string }> = {
   corporate_csr: { en: 'Corporate CSR', ta: 'நிறுவன CSR' },
@@ -106,7 +107,10 @@ export function PartnersPage() {
               <p className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 text-surface-400" /> {p.contactName}</p>
               <p className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 text-surface-400" /> {p.contactEmail}</p>
             </div>
-            <p className="mt-3 text-xs text-surface-400">Last contacted {formatDate(p.lastContactedAt)}</p>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <p className="text-xs text-surface-400">Last contacted {formatDate(p.lastContactedAt)}</p>
+              <DeleteRecordButton kind="partners" id={p.id} name={p.orgName} />
+            </div>
           </div>
         ))}
       </div>
