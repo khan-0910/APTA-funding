@@ -23,7 +23,7 @@ import type { UserRole } from '@/types'
 
 const NAV: Array<{ to: string; en: string; ta: string; icon: typeof FileStack; roles: UserRole[] }> = [
   { to: '/applications', en: 'Applications', ta: 'விண்ணப்பங்கள்', icon: FileStack, roles: ['student', 'staff', 'admin'] },
-  { to: '/progress-reports', en: 'Progress reports', ta: 'முன்னேற்ற அறிக்கைகள்', icon: ScrollText, roles: ['student', 'staff', 'admin'] },
+  { to: '/progress-reports', en: 'Progress reports', ta: 'முன்னேற்ற அறிக்கைகள்', icon: ScrollText, roles: ['student'] },
   { to: '/dashboard/beneficiaries', en: 'Beneficiaries', ta: 'பயனாளிகள்', icon: Users, roles: ['staff', 'admin'] },
   { to: '/staff/progress-reports', en: 'Report review', ta: 'அறிக்கை ஆய்வு', icon: ClipboardCheck, roles: ['staff', 'admin'] },
   { to: '/staff/accounting', en: 'Accounting', ta: 'கணக்கியல்', icon: BadgeIndianRupee, roles: ['staff', 'admin'] },
