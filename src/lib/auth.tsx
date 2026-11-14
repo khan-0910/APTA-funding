@@ -219,7 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error:
             account && account.status !== 'active' && verifyPassword(password, account.passwordHash)
               ? 'This account is disabled.'
-              : 'Incorrect email or password.',
+              : 'Incorrect email or password. New account? Confirm your email first using the link we sent.',
         }
       }
       const updated = store.accounts.map((a) =>
