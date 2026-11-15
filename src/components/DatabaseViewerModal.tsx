@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Download, ShieldCheck, Trash2 } from 'lucide-react'
 import { downloadCsvBackup, downloadJsonBackup } from '@/lib/backup'
 import { useStore } from '@/lib/store'
-import { useAuth } from '@/lib/auth'
+import { DEV_TOOLS, useAuth } from '@/lib/auth'
 import { formatDateTime, formatINR } from '@/lib/format'
 import { Modal, Bi } from './ui'
 
@@ -97,7 +97,9 @@ export function DatabaseViewerModal({ open, onClose }: { open: boolean; onClose:
               </button>
             </span>
           )}
-          {can('audit') &&
+          {/* Wiping everything is a local-testing tool: on the live site it can't remove
+              Supabase logins and would erase real records. Delete records one at a time instead. */}
+          {DEV_TOOLS && can('audit') &&
             (confirmClear ? (
               <span className="flex items-center gap-1.5">
                 <button

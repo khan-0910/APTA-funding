@@ -187,7 +187,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         if (!error && data.session) {
           const uid = data.user?.id ?? decodeJwtSub(data.session.access_token) ?? null
-          const { row } = await fetchAuthUserRow('')
+          let { row } = await fetchAuthUserRow('')
+          if (!row && uid && data.user?.email) {
+            // Login exists but its profile was removed: recreate it as a student (the
+            // database only allows the 'student' role here), the same way sign-up does.
+            const meta = data.user.user_metadata as { full_name?: string } | undefined
+            await supabase.from('user_accounts').insert({
+              id: `acc-auth-${uid.replace(/-/g, '').slice(0, 16)}`,
+              name: (meta?.full_name?.trim() || data.user.email.split('@')[0]).slice(0, 80),
+              email: data.user.email.toLowerCase(),
+              password_hash: 'supabase-auth',
+              role: 'student',
+              status: 'active',
+              auth_uid: uid,
+            })
+            ;({ row } = await fetchAuthUserRow(''))
+          }
           if (row && row.status !== 'disabled') {
             const updated: UserAccount = {
               ...row,
@@ -208,9 +223,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await logEvent('LOGIN_FAILED', row, normalized, 'failure', row.role)
             return { ok: false, error: 'This account is disabled.' }
           }
-          // Auth user without a profile row (trigger missing / DB drifted): keep them
-          // signed in at the Auth layer but treat the app profile as absent.
-          console.warn('[apta] No profile row for auth user', uid)
+          await supabase.auth.signOut()
+          return { ok: false, error: 'Your login works, but its profile could not be restored. Please contact the office.' }
         }
         // Auth failed → fall through to legacy verification (pre-migration accounts).
       }
