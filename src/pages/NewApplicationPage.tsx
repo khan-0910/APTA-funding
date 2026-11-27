@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useBi, T } from '@/lib/lang'
-import { CalendarDays, CheckCircle2, FileText, Trash2, Upload } from 'lucide-react'
+import { CalendarDays, CheckCircle2, FileText, ScanLine, Trash2, Upload } from 'lucide-react'
 import { Field, PageHeader, SectionCard } from '@/components/ui'
+import { ScanViewer } from '@/components/ScanViewer'
 import { emptyDraft, type ApplicationDraft } from '@/lib/applicationDraft'
 import { computeAcademicProjection } from '@/lib/academic'
 import { formatAadhaar, formatIndianMobile, formatINR } from '@/lib/format'
@@ -19,7 +20,11 @@ const DOC_CATEGORIES = ['Aadhaar Card', 'Income Certificate', 'Fee Receipt', 'Ma
 export function NewApplicationPage() {
   const bi = useBi()
   const store = useStore()
-  const { user } = useAuth()
+  const { user, can } = useAuth()
+  // Staff/admins enter applications on someone else's behalf (e.g. from a paper form).
+  const isStaff = can('review')
+  const [scanFiles, setScanFiles] = useState<File[]>([])
+  const scanRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const [draft, setDraft] = useState<ApplicationDraft>(emptyDraft)
   const [attachments, setAttachments] = useState<AttachedDocument[]>([])
@@ -69,7 +74,17 @@ export function NewApplicationPage() {
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  const openScan = (files: FileList | null) => {
+    if (!files?.length) return
+    const list = Array.from(files)
+    const problem = list.map((f) => checkUpload(f)).find(Boolean)
+    if (problem) setSubmissionError(problem)
+    else setScanFiles(list)
+    if (scanRef.current) scanRef.current.value = ''
+  }
+
   const clearAll = () => {
+    setScanFiles([])
     setDraft(emptyDraft())
     setAttachments([])
     fileStore.current.clear()
@@ -86,7 +101,7 @@ export function NewApplicationPage() {
     const b = draft.basicInfo
     const age = Number(b.age)
     const amount = Number(draft.purpose.amountRequired)
-    const problem = store.applications.some(
+    const problem = !isStaff && store.applications.some(
       (a) => a.studentId === user.id && (a.status === 'submitted' || a.status === 'under_review'),
     )
       ? 'You already have an application under review. You can apply again once it is decided / உங்கள் விண்ணப்பம் ஏற்கனவே ஆய்வில் உள்ளது.'
@@ -129,6 +144,18 @@ export function NewApplicationPage() {
           return file ? { ...doc, ...(await storeFile(file, appId)) } : doc
         }),
       )
+      // Keep the paper form itself with the application, so anyone can check the typed data against it.
+      for (const file of scanFiles) {
+        stored.push({
+          id: uid('doc'),
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          category: 'Paper form scan',
+          uploadedAt: new Date().toISOString(),
+          ...(await storeFile(file, appId)),
+        })
+      }
     } catch (err) {
       setSubmitting(false)
       setSubmissionError((err as Error).message)
@@ -136,7 +163,8 @@ export function NewApplicationPage() {
     }
     const app: Application = {
       id: appId,
-      studentId: user.id,
+      // Staff-entered applications belong to the applicant, not to the staff member typing them.
+      studentId: isStaff ? uid('paper') : user.id,
       studentName: draft.basicInfo.fullName,
       category: draft.purpose.category === '' ? 'education' : draft.purpose.category,
       educationLevel:
@@ -220,8 +248,10 @@ export function NewApplicationPage() {
     )
   }
 
+  const split = scanFiles.length > 0
+
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className={split ? 'mx-auto max-w-[1600px]' : 'mx-auto max-w-5xl'}>
       <PageHeader
         title="Application for Educational Assistance"
         titleTa="கல்வி உதவிக்கான விண்ணப்பம்"
@@ -234,6 +264,32 @@ export function NewApplicationPage() {
         }
       />
 
+      {isStaff && !split && (
+        <div className="card mb-6 flex flex-wrap items-center justify-between gap-3 p-4 no-print">
+          <div className="flex items-start gap-3">
+            <ScanLine className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
+            <div>
+              <p className="text-sm font-medium text-surface-900">Entering a paper application?</p>
+              <p className="text-xs text-surface-500">
+                Open the scanned form (PDF, JPG or PNG, up to 5 MB) to see it beside this form while you type. It's saved with the application.
+              </p>
+            </div>
+          </div>
+          <label className="btn-ghost cursor-pointer !text-xs">
+            <Upload className="h-4 w-4" /> Open scan
+            <input ref={scanRef} type="file" accept="application/pdf,image/jpeg,image/png" multiple className="sr-only" onChange={(e) => openScan(e.target.files)} />
+          </label>
+        </div>
+      )}
+
+      <div className={split ? 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-6' : ''}>
+      {split && (
+        <aside className="mb-6 h-[70vh] xl:sticky xl:top-4 xl:mb-0 xl:h-[calc(100vh-2rem)] no-print">
+          <ScanViewer files={scanFiles} onClose={() => setScanFiles([])} />
+        </aside>
+      )}
+      {/* Scrolling over a focused number box would silently change its value. */}
+      <div onWheel={(e) => { const t = e.target as HTMLInputElement; if (t.type === 'number' && t === document.activeElement) t.blur() }}>
       {/* 1: Basic info */}
       <SectionCard number={1} title="Basic Applicant Information" titleTa="அடிப்படை விவரங்கள்">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -631,6 +687,8 @@ export function NewApplicationPage() {
             {submitting ? 'Submitting…' : <T>{'Submit Application / சமர்ப்பி'}</T>}
           </button>
         </div>
+      </div>
+      </div>
       </div>
     </div>
   )
